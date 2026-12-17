@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MES 制造执行系统 · 培训演示</title>
+<meta name="description" content="捷昌制造执行系统演示：工单状态流转、报工与不良登记、安全库存预警、质量追溯查询。">
+<meta name="theme-color" content="#0d1a22">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23125580'/%3E%3Cpath d='M9 23V9h3.2l3.8 6 3.8-6H23v14h-3.1v-8.2L16 21.1l-3.9-6.3V23z' fill='%23ffffff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<a class="skip-link" href="#mainContent">跳到主内容</a>
+
+<!-- ============ 登录 ============ -->
+<div id="loginView" class="login">
+  <section class="login-hero">
+    <div class="hero-brand">
+      <span class="logo">M</span>
+      <div><strong>Jiecang MES</strong><span>制造执行系统 · 培训演示</span></div>
+    </div>
+    <h1>工单、物料、质量<br>一条线上走完。</h1>
+    <p class="hero-sub">装配线实时报工，库存跌破安全线立刻报警，任意工单号可回溯每一笔报工与质检记录。</p>
+    <ul class="hero-points">
+      <li><b>01</b><span>状态机驱动：待生产 → 生产中 → 待检 → 已完工 → 已关闭，不合格自动转返工</span></li>
+      <li><b>02</b><span>报工校验：不良数大于 0 必须登记原因代码，合格数不得超过剩余计划</span></li>
+      <li><b>03</b><span>角色收敛：管理员 / 班组长 / 操作工 / 质量员，各自只能看到能做的操作</span></li>
+    </ul>
+    <p class="hero-foot">演示环境 · 数据只写入本机 <code>data/db.json</code></p>
+  </section>
+
+  <section class="login-panel">
+    <div class="login-card">
+      <h2>登录</h2>
+      <p class="login-hint">选择一个角色直接进入，权限随角色变化。</p>
+      <form id="loginForm" novalidate>
+        <div class="field">
+          <label for="username">用户名</label>
+          <input id="username" autocomplete="username" placeholder="admin" required>
+        </div>
+        <div class="field">
+          <label for="password">密码</label>
+          <input id="password" type="password" autocomplete="current-password" placeholder="admin123" required>
+        </div>
+        <button class="btn primary block" type="submit">登 录</button>
+      </form>
+      <div class="accounts">
+        <button class="chip" data-u="admin" data-p="admin123">管理员</button>
+        <button class="chip" data-u="leader" data-p="leader123">班组长</button>
+        <button class="chip" data-u="operator" data-p="op123">操作工</button>
+        <button class="chip" data-u="quality" data-p="qa123">质量员</button>
+      </div>
+      <p class="login-note">账号仅用于本机演示，不连接生产系统。</p>
+    </div>
+  </section>
+</div>
+
+<!-- ============ 主应用 ============ -->
+<div id="appView" class="app hidden">
+  <aside class="sidebar">
+    <div class="side-brand">
+      <span class="logo">M</span>
+      <div><strong>Jiecang MES</strong><span>制造执行系统</span></div>
+    </div>
+    <nav id="nav" aria-label="主导航">
+      <p class="nav-label">生产</p>
+      <button class="nav-item active" data-view="dashboard">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="6.5" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="10.5" rx="1.6"/><rect x="3.5" y="13" width="7" height="7.5" rx="1.6"/><rect x="13.5" y="17" width="7" height="3.5" rx="1.6"/></svg>
+        <span>生产看板</span>
+      </button>
+      <button class="nav-item" data-view="workorders">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4.5" width="14" height="16.5" rx="2.2"/><path d="M9 3h6v3H9z"/><path d="M9 11h6M9 15h4"/></svg>
+        <span>工单管理</span>
+      </button>
+      <p class="nav-label">库存与质量</p>
+      <button class="nav-item" data-view="materials">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.2 12 4l8.5 4.2v7.6L12 20l-8.5-4.2z"/><path d="M3.5 8.2 12 12.4l8.5-4.2M12 12.4V20"/></svg>
+        <span>物料库存</span>
+      </button>
+      <button class="nav-item" data-view="trace">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.2"/><path d="m19.8 19.8-4-4"/></svg>
+        <span>质量追溯</span>
+      </button>
+      <p class="nav-label">运维</p>
+      <button class="nav-item" id="monitorNav" type="button" title="打开 Grafana 运行监控面板">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 17.5 8 12l3.5 3 4-5.5 5 8"/><path d="M3.5 20.5h17"/></svg>
+        <span>运行监控</span>
+      </button>
+    </nav>
+    <div class="side-foot">
+      <p class="side-note">培训演示环境 · 数据只写入本机</p>
+      <div class="userbox">
+        <span class="avatar" id="userAvatar" aria-hidden="true">管</span>
+        <div class="user-meta"><div id="userName"></div><div id="userRole" class="muted"></div></div>
+      </div>
+      <button id="logoutBtn" class="btn ghost block">退出登录</button>
+    </div>
+  </aside>
+
+  <main class="main" id="mainContent">
+    <header class="topbar">
+      <div class="title-wrap">
+        <h2 id="viewTitle">生产看板</h2>
+        <span class="topbar-sub" id="topSub">计划、进度与异常的当日汇总</span>
+      </div>
+      <div class="topbar-right"><span id="clock" class="clock"></span></div>
+    </header>
+
+    <section id="viewDashboard" class="view">
+      <div class="kpis" id="kpis"></div>
+      <div class="grid2">
+        <div class="card"><div class="card-head"><h3>工单状态分布</h3><span class="hint">按当前状态计数</span></div><div id="statusChart" class="chart"></div></div>
+        <div class="card"><div class="card-head"><h3>库存预警</h3><span class="hint">低于安全库存</span></div><div id="shortages"></div></div>
+      </div>
+      <div class="card"><div class="card-head"><h3>不良原因 TOP</h3><span class="hint">按累计不良件数排序</span></div><div id="defectTop" class="chart"></div></div>
+    </section>
+
+    <section id="viewWorkorders" class="view hidden">
+      <div class="toolbar">
+        <div class="search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m19.5 19.5-3.8-3.8"/></svg>
+          <input id="woSearch" placeholder="搜索工单号 / 产品 / 产线" aria-label="搜索工单">
+        </div>
+        <select id="woStatus" aria-label="按状态筛选"><option value="">全部状态</option></select>
+        <button id="newWoBtn" class="btn primary">＋ 新建工单</button>
+      </div>
+      <div class="card table-card"><table id="woTable"></table></div>
+    </section>
+
+    <section id="viewMaterials" class="view hidden">
+      <div class="card table-card"><table id="matTable"></table></div>
+    </section>
+
+    <section id="viewTrace" class="view hidden">
+      <div class="card">
+        <div class="card-head"><h3>按工单号追溯</h3><span class="hint">报工与质检记录逐条列出</span></div>
+        <div class="toolbar">
+          <input id="traceInput" class="grow" placeholder="输入工单号，如 WO-20261215-002" aria-label="工单号">
+          <button id="traceBtn" class="btn primary">追溯</button>
+        </div>
+        <div id="traceResult"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div id="modal" class="modal hidden"><div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><h3 id="modalTitle"></h3><div id="modalBody"></div></div></div>
+<div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+<script src="/app.js"></script>
+</body>
+</html>

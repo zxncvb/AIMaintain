@@ -1,0 +1,25 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - mes-demo.yaml
+# 源码直接进 git：Argo 同步时由 kustomize 生成 ConfigMap，文件名带内容哈希，
+# 改源码 → 哈希变 → Deployment 的卷引用变 → 自动滚动发布。
+configMapGenerator:
+  - name: mes-demo-app
+    namespace: lab
+    files:
+      - app/server.js
+      - app/package.json
+  - name: mes-demo-public
+    namespace: lab
+    files:
+      - app/public/index.html
+      - app/public/app.js
+      - app/public/styles.css
+  - name: mes-dashboard
+    namespace: monitoring
+    files:
+      - grafana/mes-overview.json
+    options:
+      labels:
+        grafana_dashboard: "1"

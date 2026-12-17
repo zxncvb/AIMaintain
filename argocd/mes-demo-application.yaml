@@ -1,0 +1,23 @@
+# Argo CD Application：MES 演示系统（GitOps 唯一真相源 = manifests/mes-demo）
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: mes-demo
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/zxncvb/AIMaintain
+    targetRevision: main
+    path: manifests/mes-demo
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: lab
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

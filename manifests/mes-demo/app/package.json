@@ -1,0 +1,14 @@
+{
+  "name": "mes-demo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Vibe Coding 培训示例：零依赖企业版 MES 演示系统",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
