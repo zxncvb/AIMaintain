@@ -40,6 +40,9 @@ spec:
       containers:
         - name: ollama
           image: ollama/ollama:latest
+          # :latest 默认 Always 会每次重启都去 registry 核对 digest；本机走 daocloud
+          # 镜像源时长期挂起，pod 卡在 Pulling（镜像其实已在本地）。改为 IfNotPresent。
+          imagePullPolicy: IfNotPresent
           # 镜像自带入口是 `ollama serve`。这里先起服务，再按需拉模型：
           # ollama pull/create 需要连本地 server（新版 CLI 会报 could not connect）。
           # 派生模型把 num_thread 钉死为 4，与 CPU limit 对齐；否则 llama.cpp
