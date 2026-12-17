@@ -1,0 +1,239 @@
+# 由 D:\ClaudeCode\bi-stack 迁入；Secret 不入库（公开仓库），见 README.md
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: bi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: bi-postgres
+  namespace: bi
+spec:
+  accessModes:
+  - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  namespace: bi
+  labels:
+    app: postgres
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+      - name: postgres
+        image: postgres:16-alpine
+        imagePullPolicy: IfNotPresent
+        env:
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: bi-db
+              key: POSTGRES_PASSWORD
+        - name: POSTGRES_DB
+          value: postgres
+        ports:
+        - containerPort: 5432
+        volumeMounts:
+        - name: data
+          mountPath: /var/lib/postgresql/data
+        - name: init
+          mountPath: /docker-entrypoint-initdb.d
+        readinessProbe:
+          exec:
+            command:
+            - pg_isready
+            - -U
+            - postgres
+          initialDelaySeconds: 5
+          periodSeconds: 5
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            cpu: '1'
+            memory: 1Gi
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: bi-postgres
+      - name: init
+        configMap:
+          name: bi-db-init
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: bi
+spec:
+  selector:
+    app: postgres
+  ports:
+  - port: 5432
+    targetPort: 5432
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: superset-deps
+  namespace: bi
+spec:
+  accessModes:
+  - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: superset-config
+  namespace: bi
+data:
+  superset_config.py: 'import os
+
+    SECRET_KEY = "mes-bi-superset-2026-local-demo"
+
+    SQLALCHEMY_DATABASE_URI = "postgresql+psycopg2://superset:superset_pw@postgres.bi.svc.cluster.local:5432/superset"
+
+    WTF_CSRF_ENABLED = False
+
+    TALISMAN_ENABLED = False
+
+    ENABLE_PROXY_FIX = True
+
+    '
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: superset
+  namespace: bi
+  labels:
+    app: superset
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: superset
+  template:
+    metadata:
+      labels:
+        app: superset
+    spec:
+      securityContext:
+        runAsUser: 0
+      initContainers:
+      - name: wait-db
+        image: postgres:16-alpine
+        command:
+        - sh
+        - -c
+        - until pg_isready -h postgres -U postgres; do echo waiting for postgres; sleep 2; done
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            cpu: 100m
+            memory: 64Mi
+      containers:
+      - name: superset
+        image: apache/superset:4.1.2
+        imagePullPolicy: IfNotPresent
+        env:
+        - name: SUPERSET_SECRET_KEY
+          value: mes-bi-superset-2026-local-demo
+        - name: SUPERSET_CONFIG_PATH
+          value: /app/pythonpath/superset_config.py
+        - name: PYTHONPATH
+          value: /app/pydeps
+        command:
+        - /bin/bash
+        - -c
+        - 'set -e
+
+          # 官方 lean 镜像不带 Postgres 驱动，装到 PVC 里只装一次
+
+          python -c "import psycopg2" 2>/dev/null || pip install --no-cache-dir --target /app/pydeps psycopg2-binary
+
+          superset db upgrade
+
+          superset fab create-admin --username admin --firstname MES --lastname Admin --email admin@example.com --password
+          admin || true
+
+          superset init
+
+          exec gunicorn --bind 0.0.0.0:8088 --workers 2 --timeout 180 "superset.app:create_app()"
+
+          '
+        ports:
+        - containerPort: 8088
+        volumeMounts:
+        - name: config
+          mountPath: /app/pythonpath/superset_config.py
+          subPath: superset_config.py
+        - name: deps
+          mountPath: /app/pydeps
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8088
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          failureThreshold: 30
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8088
+          initialDelaySeconds: 120
+          periodSeconds: 30
+          failureThreshold: 6
+        resources:
+          requests:
+            cpu: 500m
+            memory: 1Gi
+          limits:
+            cpu: '2'
+            memory: 2Gi
+      volumes:
+      - name: config
+        configMap:
+          name: superset-config
+      - name: deps
+        persistentVolumeClaim:
+          claimName: superset-deps
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: superset
+  namespace: bi
+spec:
+  type: NodePort
+  selector:
+    app: superset
+  ports:
+  - name: http
+    port: 8088
+    targetPort: 8088
+    nodePort: 30088

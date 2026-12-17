@@ -1,0 +1,249 @@
+# 由集群导出（postgres 首次初始化时执行），勿放敏感信息
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: bi-db-init
+  namespace: bi
+data:
+  01-init.sql: 'CREATE USER superset WITH PASSWORD ''superset_pw'';
+
+    CREATE DATABASE superset OWNER superset;
+
+    CREATE USER mes WITH PASSWORD ''mes_pw'';
+
+    CREATE DATABASE mes OWNER mes;
+
+    GRANT ALL PRIVILEGES ON DATABASE mes TO mes;
+
+    '
+  02-mes-seed.sql: "\\connect mes\r\n-- MES 业务库（由 MES API 快照生成）\r\nCREATE TABLE IF\
+    \ NOT EXISTS mes_workorders (id text PRIMARY KEY, product_code text, product_name\
+    \ text, qty int, good_qty int, defect_qty int, line text, due_date date, status\
+    \ text, created_by text, created_at timestamptz, closed_at timestamptz);\r\nCREATE\
+    \ TABLE IF NOT EXISTS mes_reports (id text PRIMARY KEY, workorder_id text, good_qty\
+    \ int, defect_qty int, defect_code text, remark text, operator text, at timestamptz);\r\
+    \nCREATE TABLE IF NOT EXISTS mes_inspections (id serial PRIMARY KEY, workorder_id\
+    \ text, result text, remark text, inspector text, at timestamptz);\r\nCREATE TABLE\
+    \ IF NOT EXISTS mes_materials (code text PRIMARY KEY, name text, unit text, stock\
+    \ int, safety_stock int, location text);\r\nCREATE TABLE IF NOT EXISTS mes_defect_codes\
+    \ (code text PRIMARY KEY, name text);\r\nTRUNCATE mes_workorders, mes_reports,\
+    \ mes_inspections, mes_materials, mes_defect_codes;\r\nINSERT INTO mes_workorders\
+    \ VALUES ('WO-20261215-001','JC-LD-100','电动推杆总成 LD-100',500,0,0,'A1 装配线','2026-12-19','待生产',NULL,'2026-12-17T10:39:58.286000',NULL);\r\
+    \nINSERT INTO mes_workorders VALUES ('WO-20261215-002','JC-SH-220','遮阳电机 SH-220',300,120,5,'A2\
+    \ 装配线','2026-12-18','生产中',NULL,'2026-12-17T08:39:58.286000',NULL);\r\nINSERT INTO\
+    \ mes_reports VALUES ('R-0001','WO-20261215-002',120,5,'D-01','外壳划伤','operator','2026-12-17T09:39:58.286000');\r\
+    \nINSERT INTO mes_workorders VALUES ('WO-20261215-003','JC-LF-015','线性驱动 LF-015',200,200,0,'B1\
+    \ 装配线','2026-12-17','待检',NULL,'2026-12-17T07:39:58.286000',NULL);\r\nINSERT INTO\
+    \ mes_reports VALUES ('R-0002','WO-20261215-003',200,0,'','','operator','2026-12-17T10:09:58.286000');\r\
+    \nINSERT INTO mes_materials VALUES ('M-001','直流电机 24V','台',1200,300,'A-01-02');\r\
+    \nINSERT INTO mes_materials VALUES ('M-002','PA66+33% 齿轮','个',260,400,'A-02-01');\r\
+    \nINSERT INTO mes_materials VALUES ('M-003','铝型材 6063 外壳','根',880,200,'B-01-03');\r\
+    \nINSERT INTO mes_materials VALUES ('M-004','控制板 PCB-A3','块',150,300,'C-03-01');\r\
+    \nINSERT INTO mes_defect_codes VALUES ('D-01','表面划伤');\r\nINSERT INTO mes_defect_codes\
+    \ VALUES ('D-02','装配错位');\r\nINSERT INTO mes_defect_codes VALUES ('D-03','电气不良');\r\
+    \nINSERT INTO mes_defect_codes VALUES ('D-04','尺寸超差');\r\nCREATE TABLE IF NOT\
+    \ EXISTS mes_production_daily (day date, line text, planned_qty int, good_qty\
+    \ int, defect_qty int, PRIMARY KEY (day, line));\r\nTRUNCATE mes_production_daily;\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-09-21','A1 装配线',600,546,18);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-09-21','A2 装配线',900,814,19);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-09-21','B1 装配线',600,556,19);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-09-22','A1 装配线',800,723,34);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-09-22','A2 装配线',900,816,27);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-09-22','B1 装配线',700,658,23);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-09-23','A1 装配线',1000,907,30);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-09-23','A2 装配线',700,635,27);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-09-23','B1 装配线',800,716,44);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-09-24','A1 装配线',1000,941,43);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-09-24','A2 装配线',900,821,39);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-09-24','B1 装配线',900,858,36);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-09-25','A1 装配线',1000,915,39);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-09-25','A2 装配线',800,759,32);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-09-25','B1 装配线',900,818,21);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-09-28','A1 装配线',900,846,19);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-09-28','A2 装配线',1000,889,52);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-09-28','B1 装配线',600,531,18);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-09-29','A1 装配线',1000,913,53);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-09-29','A2 装配线',900,832,26);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-09-29','B1 装配线',700,632,25);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-09-30','A1 装配线',900,851,29);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-09-30','A2 装配线',800,755,37);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-09-30','B1 装配线',700,666,19);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-01','A1 装配线',600,539,25);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-01','A2 装配线',600,531,26);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-01','B1 装配线',800,743,33);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-02','A1 装配线',800,751,27);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-02','A2 装配线',600,567,17);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-02','B1 装配线',900,829,57);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-05','A1 装配线',800,726,21);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-05','A2 装配线',1000,913,41);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-05','B1 装配线',600,539,22);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-06','A1 装配线',700,639,27);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-06','A2 装配线',900,817,54);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-06','B1 装配线',1000,941,28);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-07','A1 装配线',700,668,18);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-07','A2 装配线',700,638,28);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-07','B1 装配线',700,635,33);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-08','A1 装配线',600,573,20);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-08','A2 装配线',800,759,22);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-08','B1 装配线',600,543,13);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-09','A1 装配线',800,755,29);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-09','A2 装配线',600,556,24);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-09','B1 装配线',1000,934,26);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-12','A1 装配线',700,633,29);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-12','A2 装配线',900,797,46);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-12','B1 装配线',1000,944,28);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-13','A1 装配线',900,826,16);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-13','A2 装配线',700,672,18);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-13','B1 装配线',900,840,45);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-14','A1 装配线',600,567,21);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-14','A2 装配线',1000,927,40);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-14','B1 装配线',900,853,20);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-15','A1 装配线',1000,962,28);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-15','A2 装配线',900,843,33);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-15','B1 装配线',800,764,31);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-16','A1 装配线',700,644,46);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-16','A2 装配线',800,769,31);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-16','B1 装配线',700,643,31);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-19','A1 装配线',900,787,62);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-19','A2 装配线',700,629,37);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-19','B1 装配线',1000,929,21);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-20','A1 装配线',900,836,51);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-20','A2 装配线',1000,902,26);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-20','B1 装配线',600,558,38);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-21','A1 装配线',800,705,37);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-21','A2 装配线',600,570,14);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-21','B1 装配线',600,543,17);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-22','A1 装配线',700,626,32);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-22','A2 装配线',900,855,26);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-22','B1 装配线',900,845,27);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-23','A1 装配线',700,629,39);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-23','A2 装配线',1000,927,27);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-23','B1 装配线',1000,950,21);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-26','A1 装配线',900,833,34);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-26','A2 装配线',700,628,17);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-26','B1 装配线',800,764,31);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-27','A1 装配线',900,790,55);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-27','A2 装配线',1000,914,53);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-27','B1 装配线',600,561,28);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-28','A1 装配线',1000,972,17);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-28','A2 装配线',700,623,21);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-28','B1 装配线',600,545,12);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-29','A1 装配线',600,545,24);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-29','A2 装配线',700,666,18);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-29','B1 装配线',1000,912,36);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-30','A1 装配线',800,757,28);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-30','A2 装配线',600,555,21);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-10-30','B1 装配线',1000,958,22);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-02','A1 装配线',700,649,17);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-02','A2 装配线',900,860,28);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-02','B1 装配线',1000,909,69);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-03','A1 装配线',700,618,34);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-03','A2 装配线',600,553,25);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-03','B1 装配线',900,834,17);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-04','A1 装配线',1000,896,29);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-04','A2 装配线',700,625,26);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-04','B1 装配线',1000,968,28);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-05','A1 装配线',800,777,12);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-05','A2 装配线',700,663,21);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-05','B1 装配线',600,530,29);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-06','A1 装配线',900,804,48);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-06','A2 装配线',600,537,40);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-06','B1 装配线',600,536,25);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-09','A1 装配线',600,543,14);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-09','A2 装配线',700,626,27);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-09','B1 装配线',600,531,39);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-10','A1 装配线',700,643,27);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-10','A2 装配线',700,627,40);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-10','B1 装配线',700,654,33);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-11','A1 装配线',1000,913,42);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-11','A2 装配线',1000,922,55);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-11','B1 装配线',1000,928,33);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-12','A1 装配线',700,648,32);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-12','A2 装配线',900,795,38);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-12','B1 装配线',600,551,13);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-13','A1 装配线',600,570,14);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-13','A2 装配线',900,877,13);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-13','B1 装配线',1000,918,21);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-16','A1 装配线',1000,907,35);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-16','A2 装配线',1000,931,54);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-16','B1 装配线',700,623,32);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-17','A1 装配线',800,739,16);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-17','A2 装配线',1000,911,59);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-17','B1 装配线',600,524,37);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-18','A1 装配线',700,634,37);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-18','A2 装配线',600,568,16);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-18','B1 装配线',900,859,15);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-19','A1 装配线',1000,919,38);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-19','A2 装配线',900,825,35);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-19','B1 装配线',600,567,8);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-20','A1 装配线',800,708,36);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-20','A2 装配线',700,641,24);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-20','B1 装配线',700,630,40);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-23','A1 装配线',700,657,16);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-23','A2 装配线',1000,893,42);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-23','B1 装配线',800,740,25);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-24','A1 装配线',900,837,49);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-24','A2 装配线',1000,964,13);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-24','B1 装配线',800,700,42);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-25','A1 装配线',600,528,26);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-25','A2 装配线',700,656,33);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-25','B1 装配线',1000,950,32);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-26','A1 装配线',900,805,31);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-26','A2 装配线',1000,952,26);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-26','B1 装配线',700,660,30);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-27','A1 装配线',600,560,28);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-27','A2 装配线',900,824,36);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-27','B1 装配线',600,573,15);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-30','A1 装配线',700,656,32);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-30','A2 装配线',700,651,23);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-11-30','B1 装配线',700,645,16);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-12-01','A1 装配线',600,563,15);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-12-01','A2 装配线',600,535,18);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-12-01','B1 装配线',600,562,14);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-12-02','A1 装配线',700,632,36);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-12-02','A2 装配线',800,739,36);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-12-02','B1 装配线',800,717,45);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-12-03','A1 装配线',600,544,19);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-12-03','A2 装配线',700,664,23);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-12-03','B1 装配线',1000,923,30);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-12-04','A1 装配线',700,649,32);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-12-04','A2 装配线',900,854,45);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-12-04','B1 装配线',600,558,40);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-12-07','A1 装配线',600,562,26);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-12-07','A2 装配线',800,764,26);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-12-07','B1 装配线',900,803,31);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-12-08','A1 装配线',800,714,38);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-12-08','A2 装配线',700,677,22);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-12-08','B1 装配线',700,649,15);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-12-09','A1 装配线',800,770,22);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-12-09','A2 装配线',800,743,13);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-12-09','B1 装配线',600,568,22);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-12-10','A1 装配线',800,699,44);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-12-10','A2 装配线',600,562,11);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-12-10','B1 装配线',700,652,21);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-12-11','A1 装配线',800,705,48);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-12-11','A2 装配线',1000,871,49);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-12-11','B1 装配线',600,565,12);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-12-14','A1 装配线',600,540,27);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-12-14','A2 装配线',700,611,41);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-12-14','B1 装配线',600,575,13);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-12-15','A1 装配线',600,567,16);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-12-15','A2 装配线',600,551,24);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-12-15','B1 装配线',600,547,29);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-12-16','A1 装配线',900,854,17);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-12-16','A2 装配线',900,833,39);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-12-16','B1 装配线',800,716,28);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-12-17','A1 装配线',1000,913,33);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-12-17','A2 装配线',700,647,33);\r\
+    \nINSERT INTO mes_production_daily VALUES ('2026-12-17','B1 装配线',900,849,24);\r\
+    \nCREATE OR REPLACE VIEW v_mes_workorder_kpi AS\r\nSELECT status, count(*) AS\
+    \ orders, sum(qty) AS plan_qty, sum(good_qty) AS good_qty, sum(defect_qty) AS\
+    \ defect_qty,\r\n       round(100.0 * sum(defect_qty) / nullif(sum(good_qty +\
+    \ defect_qty), 0), 2) AS defect_rate\r\nFROM mes_workorders GROUP BY status;\r\
+    \nCREATE OR REPLACE VIEW v_mes_material_risk AS\r\nSELECT code, name, unit, stock,\
+    \ safety_stock, safety_stock - stock AS gap,\r\n       CASE WHEN stock < safety_stock\
+    \ THEN '低于安全库存' ELSE '正常' END AS status\r\nFROM mes_materials;\r\nCREATE OR REPLACE\
+    \ VIEW v_mes_daily_output AS\r\nSELECT day, line, planned_qty, good_qty, defect_qty,\r\
+    \n       round(100.0 * good_qty / nullif(planned_qty, 0), 2) AS completion_rate,\r\
+    \n       round(100.0 * defect_qty / nullif(good_qty + defect_qty, 0), 2) AS defect_rate\r\
+    \nFROM mes_production_daily;\r\n"

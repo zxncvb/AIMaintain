@@ -1,0 +1,27 @@
+# Argo CD Application：让 Argo 持续同步 manifests/bi-stack 到集群的 bi 命名空间
+# 注意：Secret（bi-db / dataease-db）不在仓库里，需先手工创建，见 manifests/bi-stack/README.md
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: bi-stack
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/zxncvb/AIMaintain
+    targetRevision: main
+    path: manifests/bi-stack
+    directory:
+      recurse: false
+      exclude: 'README.md'
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: bi
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
